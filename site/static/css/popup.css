@@ -1,0 +1,791 @@
+/* ---------------- popup shell ----------------
+   Shared by the release popup (this file's main subject), the admin editor
+   (admin.css) and the home page's "show more" popup (home.css). */
+
+.popup {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  border: 0;
+  background: transparent;
+  overscroll-behavior: contain;
+}
+
+/* The page behind an open popup is blurred - the owner's request,
+   2026-09-16, for the release popup on both breakpoints. ::backdrop does it
+   where backdrop-filter exists (Safari needs the prefix); elsewhere popup.js
+   puts .popup-open on <html> and the page's own layers are blurred instead.
+   Only the release popup sets that class - the editor and the home popup
+   keep the light 3px their backdrop always had. */
+.popup::backdrop {
+  background: rgba(28, 8, 30, .55);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+#release-popup::backdrop, #release-popup-v1::backdrop, #release-about-popup::backdrop {
+  background: rgba(28, 8, 30, .5);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html.popup-open .stage, html.popup-open .nav, html.popup-open .carousel,
+  html.popup-open .footer, html.popup-open .page-notes { filter: blur(9px); }
+}
+.popup:not([open]) { display: none; }
+.popup[hidden] { display: none; }
+
+.popup__panel {
+  position: relative;
+  width: clamp(300px, 26vw, 520px);
+  max-height: min(88vh, 780px);
+  overflow: visible;
+  padding: 14px 14px 22px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(168deg, rgba(196, 108, 205, .93), rgba(148, 56, 156, .95));
+  box-shadow: var(--shadow-float);
+  transform-origin: center;
+  animation: popup-in 280ms cubic-bezier(.2, .9, .3, 1.15);
+}
+
+/* whisper-level grain so the large flat panel keeps some depth */
+.popup__panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: .035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* On a phone, `vh` counts the space behind the browser's own address bar, so
+   88vh can be taller than what the reader can actually see. `dvh` tracks the
+   visible height; browsers without it keep the vh cap. */
+@supports (height: 1dvh) {
+  .popup__panel { max-height: min(88dvh, 780px); }
+}
+
+@keyframes popup-in {
+  from { opacity: 0; transform: translateY(10px) scale(.965); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popup__panel { animation-duration: 1ms; }
+}
+
+.popup__close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 46px; height: 46px;
+  display: grid; place-items: center;
+  border: 1px solid rgba(255, 255, 255, .4);
+  border-radius: var(--radius-pill);
+  background: rgba(88, 84, 92, .88);
+  color: #fff;
+  font-size: 22px; line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow-cover);
+  transition: transform 180ms cubic-bezier(.2, .9, .3, 1.2), background-color 180ms ease;
+}
+.popup__close:hover  { background: rgba(120, 114, 126, .95); transform: scale(1.06); }
+.popup__close:active { transform: scale(.94); }
+.popup__close:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--petal-200); }
+
+/* The home page's "show more" popup still uses this title style. */
+.popup__title {
+  margin: var(--sp-4) 0 0;
+  font-family: var(--font-body);
+  font-size: 20px;
+  font-weight: 400;
+  text-align: center;
+  letter-spacing: -0.01em;
+}
+
+.popup__more {
+  display: block;
+  margin: var(--sp-2) auto 0;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: rgba(255, 255, 255, .95);
+  font-family: var(--font-body);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+.popup__more:hover  { background: rgba(255, 255, 255, .14); }
+.popup__more:active { transform: scale(.97); }
+.popup__more:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--petal-200); }
+.popup__more[hidden] { display: none; }
+
+/* platform buttons: four per row, centred, wrapping.
+   The .platform button itself lives in site.css - the home panel uses the
+   same control, and only the music page loads this file. */
+.popup__platforms {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 320px;
+  margin: var(--sp-6) auto 0;
+}
+
+.popup__no-links {
+  margin: var(--sp-5) 0 0;
+  text-align: center;
+  font-size: 13px;
+  opacity: .72;
+  font-style: italic;
+}
+
+/* ================================================================
+   V1 - the popup as it was before 2026-09-16, kept whole.
+
+   Every release carries popup_version (1 or 2). A release on V1 opens THIS
+   dialog: banner, title, date, "about" clamped to three lines with the
+   2026-09-11 show-more (six bordered lines on the desktop, its own dialog
+   on a phone), and the platform buttons. The owner asked for the switch so
+   the live site can stay on V1 per release while each one's tracklist and
+   colours are filled in, and flip to V2 on save. Nothing below changed
+   except the panel modifier, --release -> --v1, so the two designs cannot
+   collide on a class name. Do not "tidy" this into the V2 rules.
+   ================================================================ */
+
+.popup__banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2.85 / 1;
+  object-fit: cover;
+  object-position: center 16%;
+  border-radius: 6px;
+  background: var(--violet-800);
+}
+
+
+.popup__date {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 14px;
+  opacity: .85;
+}
+
+.popup__section-label {
+  margin: var(--sp-4) 0 var(--sp-2);
+  text-align: center;
+  font-size: 15px;
+  opacity: .95;
+}
+
+/* The release panel is a flex column, and the expanded "about" text is the
+   ONE child allowed to give way. The panel is capped at 88vh but stays
+   `overflow: visible` (the close button overhangs its corner - hard-won rule
+   2), so anything taller than the cap simply painted past the bottom edge.
+   That is exactly what happened on a phone (2026-09-11): the expanded text
+   used to be a fixed 34vh, and banner + title + 34vh + two rows of buttons
+   came to more than the panel, so the buttons sat outside it - 24px past the
+   edge at 375x812, 82px at 412x730. Measured, not eyeballed.
+
+   Now nothing has a viewport-relative height. Every child is `flex: none`
+   and keeps its natural size; the expanded text is `flex: 1 1 auto` with
+   `min-height: 0`, so it takes whatever the cap leaves over and scrolls
+   inside itself. The buttons can never leave the panel because they are
+   sized first and the text gets the remainder. When everything fits, the
+   panel just shrinks to its content as before.
+
+   Scoped to the release popup (the --release modifier): the editor and the
+   home "show more" popup reuse .popup__panel with their own layout. */
+.popup__panel--v1 {
+  display: flex;
+  flex-direction: column;
+}
+.popup__panel--v1 > * { flex: none; }
+
+/* "about" text - clamped to three lines until expanded */
+.popup__about {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, .95);
+  white-space: pre-wrap;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+/* Expanded (desktop): the box grows from three lines to EXACTLY six, takes a
+   4px light-pink border so it visibly became a box, and scrolls inside that
+   border - the site scrollbar and its track sit inside the border because a
+   scrollbar lives at the edge of the padding box. The owner's design,
+   2026-09-11, after the first fix left a box that scrolled with nothing to
+   say so. `content-box` makes the 5.1em / 10.2em the LINES, with the border
+   and padding added outside; the negative inline margin puts the border out
+   into the panel's padding so the text does not move when it appears
+   (-10px + 4px border + 6px padding = 0). Under 760px the box never expands
+   in place - popup.js opens the description in its own dialog instead. */
+.popup__about.is-expanded {
+  -webkit-line-clamp: unset;
+  display: block;
+  flex: 1 1 auto;
+  box-sizing: content-box;
+  min-height: 5.1em;      /* 3 lines - never smaller than it was collapsed */
+  max-height: 10.2em;     /* 6 lines */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -10px;
+  padding: 0 8px 0 6px;   /* no vertical padding: it would show the top of a 7th line (rule 12) */
+  border: 4px solid var(--petal-200);
+  border-radius: 10px;
+}
+.popup__about:empty::after {
+  content: 'No description yet.';
+  opacity: .6;
+  font-style: italic;
+}
+
+
+  margin: var(--sp-6) auto 0;
+}
+
+/* The description on its own - the phone's "show more...", 2026-09-11.
+   Same shell the home page's announcement popup uses (a second <dialog> in
+   the top layer, over the release popup), in the release popup's own colours
+   so it reads as part of the thing that was tapped. Flex column: the text is
+   the one child that gives way and scrolls, behind the same 4px pink border
+   the desktop box grows. Closing it (X, Esc, backdrop) lands back on the
+   release popup with the buttons. */
+.popup__panel--about {
+  width: min(92vw, 720px);
+  max-height: min(86vh, 760px);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 16px;
+}
+.popup__panel--about > * { flex: none; }
+.popup__title--about {
+  margin: 4px 30px 0;     /* clear the overhanging close button */
+  font-size: 19px;
+}
+.popup__section-label--about { margin: var(--sp-3) 0 var(--sp-2); }
+.popup__aboutFull {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px;
+  border: 4px solid var(--petal-200);
+  border-radius: 10px;
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  color: rgba(255, 255, 255, .95);
+}
+@supports (height: 1dvh) {
+  .popup__panel--about { max-height: min(86dvh, 760px); }
+}
+/* The UA sheet caps a <dialog> at calc(100% - 38px), so on a phone a 92vw
+   panel is wider than the dialog holding it and runs off the right edge.
+   100% of the dialog's content box instead - the same rule the home popup
+   needed (.popup__panel--say in home.css). */
+@media (max-width: 760px) {
+  .popup__panel--about { width: 100%; padding: 12px 12px 14px; }
+  .popup__aboutFull { font-size: 14px; padding: 10px 11px; }
+}
+
+
+/* ================================================================
+   The release popup - rebuilt 2026-09-16 to the owner's mockups
+   (references/desktop-music-popup-mockups/music-popup-revision.png and
+   references/mobile-music-popup-mockups/*.png).
+
+   DESKTOP GEOMETRY. The mockup draws a 1083 x 920 panel; every length below
+   is that drawing in em, with 1em = 10 mockup px. The panel's font-size is
+   derived from --pw, its own width, so the whole popup scales as one piece -
+   the same trick home.css uses. --pw is the largest of the mockup's width,
+   92vw and what 88vh allows at the mockup's aspect (1083/920 = 1.177), so it
+   never grows past the drawing and never leaves the viewport in either axis.
+
+   Measured off the mockup (image coords, panel origin at 10,16):
+     panel        1083 x 920, radius ~20
+     cover art    x 58..438 (381 square), y 88..468
+     title        caps y 503..523, ~26px Questrial; date ~17px, both centred
+                  on the art (the drawing is 12px off-centre - hand wobble)
+     buttons      70px circles, 87px pitch, 2 rows of 4, centred on the art;
+                  row centres y 681 / 768
+     TRACKLIST    border x 491..1016, y 93..501, 5px; header ~22px 600 at
+                  y 116; tracks 15px 600 at 26px pitch from y 158
+     about        border x 471..1036, y 568..855; label 16px at y 632, three
+                  16px lines at 27px pitch, "show more..." at y 757
+   The two boxes are different widths in the drawing (the owner said the
+   shapes were not proportionate on purpose); they are one column here, and
+   the side margins are balanced at 5.6em each.
+
+   COLOURS. Every surface reads a --rp-* custom property with the mockup's
+   own value as the fallback. popup.js writes the release's colours onto the
+   panel as those properties, so a release with nothing set is exactly this
+   sheet. The platform buttons and the scrollbar reuse the site-wide names
+   (--icon-bg/--icon-fg, --scroll-thumb/--scroll-track) so one vocabulary
+   covers the home panel and this popup.
+   ================================================================ */
+
+.popup__panel--release {
+  --pw: min(1083px, 92vw, calc(88vh * 1.177));
+  font-size: calc(var(--pw) / 108.3);       /* 1em = 10 mockup px */
+  width: var(--pw);
+  height: 92em;
+  max-height: none;
+  padding: 7.2em 5.6em 0;
+  /* two columns: art + name + buttons | the two boxes. The buttons are the
+     panel's own child (not the side column's) so a phone can move them to
+     the foot without a second copy of the markup. */
+  display: grid;
+  grid-template-columns: 38.1em 1fr;
+  grid-template-rows: auto auto 1fr;
+  column-gap: 4.2em;
+  align-items: start;
+  border-radius: 2em;
+  /* The colour is painted by .rp__bg::after, over the blurred art, so the
+     panel itself has no fill - see "the background" just below. */
+  background: transparent;
+  color: #fff;
+}
+@supports (height: 1dvh) {
+  .popup__panel--release { --pw: min(1083px, 92vw, calc(88dvh * 1.177)); }
+}
+
+/* ---- the background: the cover art, blurred, under the panel colour ----
+   The owner's idea (2026-09-17): a plain fill felt flat, so the release's
+   own art is drawn again behind everything, enlarged and blurred hard, and
+   the customisable panel colour sits ON TOP of it - so its opacity slider
+   now decides how much of the art shows through. Three layers, bottom up:
+   the art (.rp__bgArt), the colour (.rp__bg::after), then the shell's grain
+   (.popup__panel::before) and the content. The wrapper clips to the panel's
+   corners; the art is scaled past the edges so the blur has no transparent
+   fringe to show. A release with no cover simply has no art layer and the
+   colour alone, as before. */
+.rp__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.rp__bgArt {
+  position: absolute;
+  inset: -12%;
+  width: 124%; height: 124%;
+  object-fit: cover;
+  filter: blur(3.2em) saturate(1.15);   /* ~29px at the 906px panel; scales with it */
+}
+.rp__bgArt[hidden] { display: none; }
+.rp__bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--rp-panel, rgba(166, 79, 173, .72));
+}
+.popup__panel--release::before { z-index: 1; }
+.popup__panel--release > *:not(.rp__bg) { position: relative; z-index: 2; }
+.popup__panel--release .popup__close { position: absolute; }
+
+/* ---- left column: art, name, date, buttons ---- */
+.rp__side {
+  grid-column: 1;
+  grid-row: 1;
+  width: 38.1em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.rp__art {
+  display: block;
+  width: 38.1em; height: 38.1em;
+  object-fit: cover;
+  border-radius: .2em;
+  background: var(--violet-800);
+}
+.rp__art[hidden] { display: none; }
+.rp__art--empty {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 2.3em;
+  width: calc(38.1em / 2.3); height: calc(38.1em / 2.3);
+  color: rgba(255, 255, 255, .8);
+  background: rgba(43, 15, 46, .35);
+}
+.rp__head {
+  margin-top: 2.7em;
+  text-align: center;
+  color: var(--rp-title, #231226);
+}
+.rp__title {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 2.6em;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.rp__date {
+  margin: .2em 0 0;
+  font-family: var(--font-body);
+  font-size: 1.7em;
+  line-height: 1.3;
+}
+.rp__platforms {
+  grid-column: 1;
+  grid-row: 2;
+  gap: 1.7em;
+  width: 33.1em;
+  max-width: none;
+  margin: 9.5em auto 0;
+}
+.rp .platform {
+  width: 7em; height: 7em;
+  background: var(--icon-bg, linear-gradient(180deg, #b45cf0, #9333d8));
+  color: var(--icon-fg, #fff);
+}
+.rp .platform svg { width: 2.8em; height: 2.8em; }
+.rp__no-links { grid-column: 1; grid-row: 3; font-size: 1.4em; margin-top: 4em; }
+
+/* ---- right column: the two boxes ---- */
+.rp__main {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: .3em;
+}
+.rp__tabs { display: none; }        /* phone only */
+
+.rp__box {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: .5em solid var(--rp-border, #f46efe);
+  border-radius: 1.2em;
+  background: var(--rp-box, rgba(171, 86, 179, .94));
+  overflow: hidden;                   /* the radius clips the scroller's corners */
+}
+.rp__box--tracks { height: 40.9em; }
+.rp__box--about  { height: 28.8em; margin-top: 6.7em; padding: 1.6em 0 1.4em; justify-content: safe center; }
+/* The description is centred in its box while it fits (the mockup draws it
+   that way - 64px above, 77px below) and the moment it does not, the
+   scroller shrinks to the box and scrolls: flex 0 1 auto with min-height 0.
+   No "show more" - the owner's call, 2026-09-16: if there is more than the
+   box holds, the scrollbar is the way to read it, on both breakpoints. */
+.rp__box--about .rp__aboutScroll { flex: 0 1 auto; min-height: 0; }
+.rp__box > * { flex: none; }
+
+.rp__label {
+  margin: 0;
+  text-align: center;
+  color: var(--rp-label, #ffe0e0);
+}
+.rp__label--tracks {
+  padding: .5em 1em .7em;                /* in ITS OWN em (22px): caps land at y 100 */
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 2.2em;
+  letter-spacing: .1em;
+  line-height: 1.2;
+}
+.rp__label--about {
+  padding: 0 1em .5em;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.6em;
+  line-height: 1.4;
+}
+
+/* The scrolling part of each box. The scrollbar is the site-wide one
+   (site.css) and takes --scroll-thumb/--scroll-track off the panel, so a
+   release can recolour it. It only appears when there is more than fits,
+   which is what `auto` means. */
+.rp__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 2em 2em 3.1em;
+}
+
+/* the tracklist */
+.rp__track {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.5em;
+  line-height: 1.733;                 /* 26px pitch at 15px */
+  color: var(--rp-track, #fff);
+  overflow-wrap: anywhere;
+}
+.rp__trackBtn {
+  margin: 0 0 0 .8em;
+  padding: 0 .2em;
+  border: 0;
+  border-radius: .3em;
+  background: transparent;
+  font: inherit;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  font-size: .87em;                   /* 13px */
+  color: var(--rp-toggle, #ffc8c8);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+.rp__trackBtn:hover { background: rgba(255, 255, 255, .12); }
+.rp__trackBtn:active { transform: scale(.96); }
+.rp__trackBtn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--petal-200); }
+.rp__trackBtn i {                     /* the triangle, drawn in a sans so it is a clean shape */
+  font-style: normal;
+  font-family: var(--font-display);
+  font-size: .8em;
+  margin-right: .45em;
+  vertical-align: .05em;
+}
+/* the snippet button: a speaker; a stop square while it plays. Sized from
+   the track's own em so it sits on the line with the [lyrics] control. */
+.rp__snip {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em; height: 1.5em;
+  margin-left: .6em;
+  padding: 0;
+  border: 0;
+  border-radius: .3em;
+  background: transparent;
+  color: var(--rp-track, #fff);
+  /* Raised so the ICON sits level with the arrow and [lyrics], not its box:
+     the glyph's ink is centred in the SVG but the letters' ink sits above
+     their line centre, so at -.35em it read as falling off the line (the
+     owner, 2026-09-17, with a mockup). Same rule on the phone. */
+  vertical-align: -.12em;
+  cursor: pointer;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+.rp__snip svg { width: 1.15em; height: 1.15em; fill: currentColor; transform: translateY(-.04em); }
+.rp__snip:hover { background: rgba(255, 255, 255, .12); }
+.rp__snip:active { transform: scale(.94); }
+.rp__snip:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--petal-200); }
+.rp__snip.is-playing { color: var(--rp-toggle, #ffc8c8); }
+.rp__snip.is-playing svg { animation: rp-pulse 1.1s ease-in-out infinite; }
+@keyframes rp-pulse { 50% { transform: scale(.82); opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .rp__snip.is-playing svg { animation: none; } }
+
+.rp__lyricsTag {
+  margin: .2em 0 0 1.3em;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.4em;
+  line-height: 1.3;
+  color: var(--rp-toggle, #ffc8c8);
+}
+.rp__lyrics {
+  margin: 0 0 0 1.3em;
+  padding-top: .1em;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.4em;
+  line-height: 1.45;                  /* 20px pitch at 14px */
+  color: var(--rp-lyrics, #f3dff5);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rp__empty {
+  margin: .4em 0 0;
+  font-size: 1.4em;
+  font-style: italic;
+  opacity: .7;
+  color: var(--rp-track, #fff);
+}
+
+/* the "about" text - the whole of it, in the scroller */
+.rp__aboutScroll { padding: 0 2em 0 2em; }
+.rp__about {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.6em;
+  line-height: 1.69;                  /* 27px pitch at 16px */
+  color: var(--rp-about, #f6e9f8);
+  text-align: center;                 /* the mockups centre it, on both breakpoints */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rp__about:empty::after {
+  content: 'No description yet.';
+  opacity: .6;
+  font-style: italic;
+}
+
+/* ================================================================
+   PHONE (<= 760px) - references/mobile-music-popup-mockups/*.png.
+
+   One box instead of two, with TRACKLIST | ABOUT tabs, under the art and
+   the name; the buttons below. The drawing is 1080 x 1920 - a 360 x 640
+   phone at 3x - so every length below is the drawing / 3, in em with
+   1em = 10 phone px at that width. The panel fills the dialog, which fills
+   the viewport, and THE BOX IS THE ONE CHILD THAT FLEXES: it takes whatever
+   height is left between the name and the buttons and scrolls inside
+   itself, rather than growing for a long tracklist. That is the owner's
+   rule ("don't increase the box size, just have the scroll bar").
+
+   Measured (drawing / 3):
+     panel     346 x 577 at 360 x 640 - 5px side margins, 30 above, 34 below
+     art       165 square at x 18, y 22 from the panel's corner
+     name      centred in the column right of the art, and centred on the
+               art's height; 16px Questrial, date 11px
+     box       border x 17..329, y 232..428 (196 tall), ~3px; tabs 12px 600
+               letter-spaced at y 248; tracks 15px 600 at 22px pitch
+     buttons   50px circles, 60px pitch, 2 rows of 4; 32px under the box,
+               36px above the panel's bottom
+   ================================================================ */
+@media (max-width: 760px) {
+  /* The UA sheet caps a <dialog> at calc(100% - 38px) each way (hard-won
+     rule 29). This one fills the viewport instead, and the panel fills it.
+
+     [open] IS LOAD-BEARING. Without it this id selector (1,0,0) beats
+     `.popup:not([open]) { display: none }` (0,2,0), and the CLOSED dialog
+     is drawn on every phone visit to /music: an empty panel nobody can
+     dismiss, because it is not open. Hard-won rule 4, found again by the
+     owner on 2026-09-16. */
+  #release-popup[open] {
+    width: auto; height: auto;
+    max-width: none; max-height: none;
+    padding: 4.7vh 5px 5.3vh;
+    /* a flex column, not the grid the shell uses: the panel is flex: 1
+       and so is exactly the dialog's height. A percentage height on a grid
+       item in an auto row does not resolve - measured 779px tall at a
+       640px viewport before this. */
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .popup__panel--release {
+    --pw: 100%;
+    font-size: calc((100vw - 10px) / 34.6);   /* 1em = 10 phone px at 360 */
+    width: 100%;
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 1.6em;
+  }
+  .rp__bgArt { filter: blur(2.4em) saturate(1.15); }
+  /* the dialog's 5px side gutter is all the room there is: the X overhangs
+     the top edge only, so it is never clipped by the viewport */
+  .popup__panel--release .popup__close { top: -12px; right: 2px; width: 40px; height: 40px; }
+
+  /* the top: art on the left, name on the right, buttons moved to the bottom */
+  .rp__side {
+    display: grid;
+    grid-template-columns: 16.5em 1fr;
+    grid-template-rows: 16.5em;
+    align-items: center;
+    width: auto;
+    margin: 2.2em 1.3em 0;
+  }
+  .rp__art { width: 16.5em; height: 16.5em; border: .2em solid rgba(255, 220, 255, .6); box-sizing: border-box; }
+  .rp__art--empty { font-size: 1.6em; width: calc(16.5em / 1.6); height: calc(16.5em / 1.6); }
+  .rp__head { margin: 0; padding: 0 1em; overflow-wrap: anywhere; }
+  .rp__title { font-size: 1.6em; }
+  .rp__date { font-size: 1.15em; margin-top: .1em; }
+
+  /* the buttons: last in the column, at the panel's foot */
+  .rp__platforms {
+    flex: none;
+    width: auto;
+    gap: 1em;
+    margin: 3.2em auto 3.6em;
+    max-width: 24em;                  /* 4 x 5em + 3 x 1em, plus the buttons' 1px borders */
+  }
+  .rp .platform { width: 5em; height: 5em; }
+  .rp .platform svg { width: 2.2em; height: 2.2em; }
+  .rp__no-links { margin: 2em 0 3em; font-size: 1.2em; }
+
+  /* the one box. .rp__main carries the border now, and the two panes lose
+     theirs; the tabs pick which pane is showing. */
+  .rp__main {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 1.5em 1.7em 0;
+    border: .3em solid var(--rp-border, #f46efe);
+    border-radius: 1.2em;
+    background: var(--rp-box, rgba(171, 86, 179, .94));
+    overflow: hidden;
+  }
+  .rp__tabs {
+    flex: none;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 1em;
+    padding: .8em 1em 0;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.2em;
+    letter-spacing: .1em;
+    color: var(--rp-label, #ffe0e0);
+  }
+  .rp__tab {
+    padding: .1em .3em;
+    border: 0;
+    border-radius: .3em;
+    background: transparent;
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: .5;
+    cursor: pointer;
+  }
+  .rp__tab.is-active { opacity: 1; }
+  .rp__tab:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--petal-200); }
+  .rp__tabsep { opacity: .7; }
+
+  .rp__box, .rp__box--tracks, .rp__box--about {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    justify-content: flex-start;
+  }
+  .rp__label { display: none; }
+  /* only the chosen pane is in the box; the tabs swap .rp--about on the panel */
+  .rp--about .rp__box--tracks { display: none; }
+  .rp:not(.rp--about) .rp__box--about { display: none; }
+
+  .rp__scroll { padding: 0 1.2em 1.4em 1.4em; }
+  .rp__track { font-size: 1.5em; line-height: 1.47; }        /* 22px pitch */
+  .rp__trackBtn { font-size: .9em; margin-left: .7em; }
+  .rp__lyricsTag, .rp__lyrics { margin-left: 1.2em; font-size: 1.4em; }
+
+  /* the description reads from the top of the box on a phone, like the tracks */
+  .rp__box--about .rp__aboutScroll { flex: 1 1 auto; padding: .4em 1.2em 1.4em 1.4em; }
+  .rp__about {
+    font-size: 1.2em;                 /* was 1.5em - "a bit too big" (the owner, 2026-09-17) */
+    line-height: 1.55;
+    text-align: center;
+  }
+}
