@@ -462,35 +462,47 @@ html.has-navpill .nav__link.is-current:focus-visible { box-shadow: 0 0 0 2px rgb
 .nav.is-dragging .nav__link { transform: none; background: none; }
 .nav__link.is-near { color: #fff; }
 
-/* Page change between Home, Music and Shop: a frosted layer blurs the page
-   out and the next page in from under it. It is a separate fixed layer with
-   backdrop-filter, NOT a filter/transform on the content: those turn wrappers
-   into containing blocks for the position:fixed panels (home card, ring), which
-   then jump while it runs and snap back after. Sits above content (<=25) and
-   under the nav and footer (40), so those stay sharp.
+/* Page change between Home, Music and Shop: the room picture blurs out and
+   the page content fades; the next page comes in the same way reversed.
+   Kept cheap on purpose - only opacity and a filter on one image layer, both
+   run on the GPU compositor. (A full-screen backdrop-filter whose blur radius
+   animates had to re-blur the whole screen every frame and lagged badly.)
+   No filter/transform on content wrappers: those would become containing
+   blocks for the position:fixed panels and make them jump.
    (navpill.js adds page-out; the inline head script adds page-in.) */
 html { background: #2a0f33; }
 html.nav-swipe .nav { animation: none; }
-html.page-out body::after,
-html.page-in body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 30;
+html.page-out .stage__art { animation: ev-art-out 300ms cubic-bezier(.4, 0, 1, 1) both; }
+html.page-in  .stage__art { animation: ev-art-in 520ms cubic-bezier(.2, .7, .2, 1) both; }
+html.page-out body > :not(.nav):not(.navtoggle):not(.footer):not(.stage):not(dialog):not(script) {
+  animation: ev-fade-out 260ms ease-in both;
   pointer-events: none;
 }
-html.page-out body::after { animation: ev-blur-out 320ms cubic-bezier(.4, 0, 1, 1) both; pointer-events: auto; }
-html.page-in  body::after { animation: ev-blur-in 560ms cubic-bezier(.2, .7, .2, 1) both; }
-@keyframes ev-blur-out {
-  from { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); background: rgba(42, 15, 51, 0); }
-  to   { -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); background: rgba(42, 15, 51, .55); }
+html.page-in body > :not(.nav):not(.navtoggle):not(.footer):not(.stage):not(dialog):not(script) {
+  animation: ev-fade-in 420ms ease-out 80ms both;
 }
-@keyframes ev-blur-in {
-  from { -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); background: rgba(42, 15, 51, .55); }
-  to   { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); background: rgba(42, 15, 51, 0); }
-}
+html.page-out .stage__art, html.page-in .stage__art { will-change: filter, transform; }
+@keyframes ev-art-out { to   { filter: blur(16px) brightness(.8); transform: scale(1.06); } }
+@keyframes ev-art-in  { from { filter: blur(16px) brightness(.8); transform: scale(1.06); } }
+@keyframes ev-fade-out { to   { opacity: 0; } }
+@keyframes ev-fade-in  { from { opacity: 0; } }
 
 /* nav tabs: calm, no wobble when switching pages */
 .nav__link:hover, .nav__link:active { transform: none; animation: none; }
 .nav__link { transition: background-color 260ms ease, color 260ms ease; }
 .nav { animation: none; }
+
+/* No blue flash on tap/click: kill the mobile tap highlight, the mouse-click
+   focus ring and accidental text selection on controls. Keyboard focus
+   (:focus-visible) keeps its own ring. */
+html { -webkit-tap-highlight-color: transparent; }
+a, button, [role="button"], [role="tab"], input, .cover, .jc, .cdv__left, .nav {
+  -webkit-tap-highlight-color: transparent;
+}
+a:focus:not(:focus-visible), button:focus:not(:focus-visible),
+[tabindex]:focus:not(:focus-visible), input:focus:not(:focus-visible) { outline: none; }
+button, .nav__link, .platform, .social, .cover, .cdv__left, .cdv__tabs, .carousel {
+  -webkit-user-select: none;
+  user-select: none;
+}
+::selection { background: rgba(190, 120, 235, .45); color: #fff; }
