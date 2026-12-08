@@ -12,6 +12,7 @@ Also, for the published preview only:
 
 Usage: python build-pages.py [base]   (default base: /elenaviolet-redesign)
 """
+import hashlib
 import re
 import shutil
 import sys
@@ -56,6 +57,16 @@ def main():
             t = t.replace('<meta charset="utf-8">\n', '<meta charset="utf-8">\n' + HEAD_EXTRA, 1)
             t = t.replace('</body>', LABEL + '</body>', 1)
         f.write_text(t, encoding='utf-8')
+
+    # cache-bust: Pages caches files for 10 minutes, so give every css/js link
+    # a version from its content; a changed file gets a new URL at once
+    ref = re.compile(re.escape(BASE) + r'''/(static/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?''')
+    def stamp(m):
+        f = OUT / m.group(1)
+        v = hashlib.sha1(f.read_bytes()).hexdigest()[:10] if f.exists() else 'x'
+        return BASE + '/' + m.group(1) + '?v=' + v
+    for f in OUT.rglob('*.html'):
+        f.write_text(ref.sub(stamp, f.read_text(encoding='utf-8')), encoding='utf-8')
 
     shutil.copy(OUT / 'music' / 'index.html', OUT / '404.html')
     (OUT / 'robots.txt').write_text('User-agent: *\nDisallow: /\n', encoding='utf-8')
